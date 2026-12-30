@@ -62,6 +62,7 @@ export const auth = betterAuth({
     user: {
     additionalFields: {
       biro_id: {
+        input: false,
         type: 'string',
         required: false,
         nullable: true,

@@ -1,6 +1,6 @@
+import { supabase } from "../supabaseClient";
 import { useState } from "react";
 import { authClient } from "../lib/auth-client";
-import { supabase } from "../supabaseClient";
 import {
   PencilSquareIcon, TrashIcon, NoSymbolIcon,
   CheckCircleIcon, XMarkIcon
@@ -12,6 +12,7 @@ import type { Biro } from "./UserManagement";
 type UserWithRole = {
   id: string;
   name: string;
+  image?: string | null;
   email: string;
   role: string;
   banned?: boolean;
@@ -83,7 +84,42 @@ export default function UserRow({
 
   const biroName = biroList.find(b => b.id === user.biro_id)?.name ?? '—';
 
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [failedImage, setFailedImage] = useState<string>();
+  const [processing, setProcessing] = useState(false);
+  const initials = (user.name || user.email).trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+
+  const selectAvatar = async (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setFormError('Pilih gambar JPG, PNG atau WebP sehingga 2 MB.');
+      return;
+    }
+    setProcessing(true);
+    setFormError(null);
+    try {
+      const image = await createImageBitmap(file);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 160;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error();
+        const side = Math.min(image.width, image.height);
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, 160, 160);
+        ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
+        setAvatar(canvas.toDataURL('image/jpeg', 0.82));
+      } finally {
+        image.close();
+      }
+    } catch {
+      setFormError('Gambar tidak dapat dibaca.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
   const openEdit = () => {
+    setAvatar(user.image ?? null);
     setEditName(user.name ?? '');
     setEditRole(user.role ?? 'user');
     setEditBiroId(user.biro_id ?? '');
@@ -99,27 +135,27 @@ export default function UserRow({
     if (!editName.trim()) { setFormError('Nama diperlukan.'); return; }
     setSaving(true); setFormError(null);
     try {
-      // Update role via Better Auth admin
-      if (editRole !== user.role) {
-        const { error } = await authClient.admin.setRole({
-          userId: user.id,
-          role: editRole as "user" | "admin" | "financeadmin" | "superadmin",
-//          role: editRole,
-        });
-        if (error) throw new Error(error.message);
+      let image = avatar;
+      if (image?.startsWith('data:image/jpeg,') && image !== user.image) {
+        const bucket = supabase.storage.from('user-avatars');
+        const path = `avatars/${user.id}/${crypto.randomUUID()}.jpg`;
+        const blob = await (await fetch(image)).blob();
+        const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg' });
+        if (error) throw new Error('Gagal memuat naik gambar profil.');
+        image = bucket.getPublicUrl(path).data.publicUrl;
       }
-
-      // Update extra fields via Supabase
-      const { error: supaErr } = await supabase
-        .from('user')
-        .update({
-          name:     editName.trim(),
-          biro_id:  editBiroId || null,
+      const { error } = await authClient.admin.updateUser({
+        userId: user.id,
+        data: {
+          name: editName.trim(),
+          ...(editRole !== user.role && { role: editRole }),
+          ...(image !== (user.image ?? null) && { image }),
+          biro_id: editBiroId || null,
           position: editPosition.trim() || null,
-          phone:    editPhone.trim() || null,
-        })
-        .eq('id', user.id);
-      if (supaErr) throw new Error(supaErr.message);
+          phone: editPhone.trim() || null,
+        },
+      });
+      if (error) throw new Error(error.message);
 
       setIsEditOpen(false);
       refetchUsers();
@@ -175,8 +211,17 @@ export default function UserRow({
 
         {/* User info */}
         <td className="px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-sm font-bold text-emerald-900">
+              {user.image && user.image !== failedImage
+                ? <img src={user.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setFailedImage(user.image ?? undefined)} />
+                : initials}
+            </div>
+            <div className="min-w-0 break-words">
           <div className="font-medium text-gray-900">{user.name || 'Tiada Nama'}</div>
           <div className="text-xs text-gray-500">{user.email}</div>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5 mt-1">
             {user.banned && (
               <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 border border-red-200">Disekat</span>
@@ -271,12 +316,25 @@ export default function UserRow({
               <div className="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[92dvh] flex flex-col overflow-x-hidden">
                 <div className="flex items-center justify-between p-5 border-b border-gray-100 shrink-0">
                   <h2 className="text-lg font-bold text-gray-800">Edit Maklumat Pengguna</h2>
-                  <button onClick={() => setIsEditOpen(false)} className="p-1.5 hover:bg-gray-100 rounded-lg">
+                  <button disabled={processing || saving} onClick={() => setIsEditOpen(false)} className="p-1.5 hover:bg-gray-100 rounded-lg">
                     <XMarkIcon className="w-5 h-5 text-gray-500" />
                   </button>
                 </div>
 
                 <div className="overflow-y-auto overflow-x-hidden px-5 py-5 space-y-4 flex-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {avatar && <img src={avatar} referrerPolicy="no-referrer" alt="Pratonton" className="w-14 h-14 rounded-full object-cover" />}
+                    <label className="text-sm font-semibold text-emerald-800">
+                      Gambar profil (maksimum 2 MB)
+                      <input type="file" className="block w-full max-w-56 text-xs mt-1" accept="image/jpeg,image/png,image/webp"
+                        disabled={saving || processing} onChange={e => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) void selectAvatar(file);
+                        }} />
+                    </label>
+                    {avatar && <button type="button" disabled={saving || processing} className="text-sm text-red-700" onClick={() => setAvatar(null)}>Buang gambar</button>}
+                  </div>
                   {/* Read-only email */}
                   <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
                     <p className="text-xs font-semibold text-gray-500 mb-0.5">E-mel (tidak boleh diubah)</p>
@@ -329,11 +387,11 @@ export default function UserRow({
                 </div>
 
                 <div className="p-5 border-t border-gray-100 flex gap-3 shrink-0">
-                  <button onClick={() => setIsEditOpen(false)}
+                  <button disabled={processing || saving} onClick={() => setIsEditOpen(false)}
                     className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 text-sm">
                     Batal
                   </button>
-                  <button onClick={handleSaveEdit} disabled={saving}
+                  <button onClick={handleSaveEdit} disabled={saving || processing}
                     className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-60 text-sm">
                     {saving ? 'Menyimpan...' : 'Simpan'}
                   </button>
