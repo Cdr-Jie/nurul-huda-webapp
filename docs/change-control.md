@@ -12,9 +12,9 @@ All three requests are proposals against v1.0 (`dff3798`). Record a decision for
 
 **Rollback.** Revert the scoped style and icon changes together. Compare with the original navigation screenshots.
 
-## CR-002 · User avatars and event approval
+## CR-002 · User avatars, event approval and weekly backups
 
-**Goal.** Identify users visually and prevent unreviewed events from appearing publicly. Review the two parts separately.
+**Goal.** Identify users visually, prevent unreviewed events from appearing publicly and recover application data after loss. Track all three parts under CR-002 with separate commits and rollback steps.
 
 1. **Avatars.** Inspect the existing user image field and session mapping in `src/lib/auth.ts` before adding schema. Update `src/components/UserManagement.tsx` and `UserRow.tsx`. Restrict writes to authorised users, validate image type and size, and display initials when an image is absent or fails. Check replacement, removal, unauthorised edits and pagination.
 2. **Approval.** `src/components/EventsManager.tsx` writes directly to Supabase. Propose a separate approval state (pending, approved, rejected), reviewer ID and review timestamp. Confirm reviewer roles and how sessions map to database permissions. Enforce transitions and public visibility at the trusted API or database boundary. Check `EventsSection.tsx`, `EventCalendar.tsx` and `src/pages/EventsPage.tsx` for other read paths.
@@ -23,15 +23,34 @@ All three requests are proposals against v1.0 (`dff3798`). Record a decision for
 
 **Rollback.** Disable submissions if needed, retain visibility restrictions, export review history privately and roll back the UI. Keep additive fields until no deployed client needs them. Reconcile orphaned avatar files before deletion.
 
-## CR-003 · Weekly database backup and restore test
+### 3. Weekly database backup and restore test
 
-**Goal.** Recover application data after accidental loss. First document existing provider backups and the gap this job addresses.
+First document existing provider backups and the gap this job addresses.
 
 **Scope.** Proposed private scheduled job and restore runbook. Agree on schedule, time zone, retention, authorised operators and storage location. Separate database records from Storage objects. A database dump alone cannot recover uploaded files. No application schema change expected.
 
 **Acceptance.** Use a disposable database with synthetic records. Run the job, verify encrypted storage and restore into a second empty instance. Compare counts and sample relationships, record recovery time and simulate a failed run to verify notification. Keep credentials, dumps and sensitive logs out of Git and public CI artifacts.
 
 **Rollback.** Pause scheduling, revoke job access and retain the last verified backup under the agreed retention policy.
+
+## CR-003 · Automated regression tests and coverage
+
+**Goal.** Achieve at least 90% aggregate line coverage across the application modules changed by CR-001 and CR-002. Report whole-project coverage separately. No baseline percentage has been measured.
+
+**Scope.** Before writing tests, record the exact production file list from both feature diffs against v1.0. Count all executable lines in those files, including files never imported by tests. Document exclusions for generated code, declarations and non-executable assets. Verify SQL policies and backup jobs separately through integration checks.
+
+**Implementation.** Add Vitest, React Testing Library, a DOM test environment and V8 coverage. Update package.json and the lockfile. Use synthetic fixtures, mock external clients and isolate tests from local environment files. Generate a baseline and final report with the same scope. Configure a failing threshold below 90% for the scoped run.
+
+| Case | Expected result |
+|---|---|
+| Dashboard access | Deny ordinary users. Show member management only to superadmins. |
+| Avatar lifecycle | Show initials for missing images. Accept valid updates and reject invalid or unauthorised changes. |
+| Event review | Keep pending and rejected events private. Deny self-approval. Publish after authorised approval. |
+| Backup recovery | Restore synthetic records in isolation and verify failure notifications. |
+
+**Acceptance.** All tests pass. Attach the revision, file list, covered and total executable lines, threshold result and full-project report. Review uncovered branches and record remaining risks. Verify the threshold fails on a deliberately insufficient test run.
+
+**Rollback.** Revert the test configuration, scripts, development dependencies and CI check together. No production schema changes.
 
 ## Change Control Board decision log
 

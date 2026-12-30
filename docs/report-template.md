@@ -51,6 +51,8 @@ Use the [change register](change-control.md). For each request attach [decision]
 
 ### 4.3 Regression audit
 
+For CR-003, record [baseline and final revisions], [included files and exclusions], [covered lines / executable lines], [scoped result against 90%], [whole-project coverage] and [remaining gaps]. Attach backup restore and access-policy evidence separately.
+
 | Test / CR | Baseline evidence | Expected | Actual / commit | Reviewer / date | Defect and retest |
 |---|---|---|---|---|---|
 | [case] | [link] | [condition] | [pending] | [name] | [link] |
@@ -67,8 +69,8 @@ Use the [change register](change-control.md). For each request attach [decision]
 | develop | Integration | [merged PRs] |
 | docs/change-control | Governance and report template | [remote link] |
 | feat/admin-theme | Proposed CR-001 | [commit and PR] |
-| feat/user-events | Proposed CR-002 | [commit and PR] |
-| feat/weekly-backup | Proposed CR-003 | [commit and PR] |
+| feat/admin-operations | CR-002 · avatars, event approval and weekly backups | [commit and PR] |
+| test/regression-coverage | CR-003 · automated tests and coverage | [commit and PR] |
 
 ### 5.2 Semantic history and peer review
 
