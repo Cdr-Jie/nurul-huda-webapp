@@ -16,7 +16,7 @@ app.use(cors({
 
 // 2. CRITICAL: Better Auth must come BEFORE express.json()
 app.all("/api/auth/*", (req, res, next) => {
-  toNodeHandler(auth)(req, res, next);
+  void toNodeHandler(auth)(req, res).catch(next);
 });
 
 // 3. NOW you can safely add the JSON body parser for your other routes
@@ -29,12 +29,12 @@ const supabase = createClient(
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || ""
 );
 
-app.get("/api/events", async (req, res) => {
+app.get("/api/events", async (_req, res) => {
   try {
     const { data, error } = await supabase.from("events").select("id,title,date,description,organizer,image_url").eq("approval_status", "approved").eq("is_active", true).order("date", { ascending: false });
     if (error) throw error;
     res.json(data ?? []);
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Failed to fetch events" });
   }
 });

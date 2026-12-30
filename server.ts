@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+import type { ErrorRequestHandler } from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -36,22 +37,23 @@ dotenv.config({ path: path.resolve(__dirname, ".env.local") });
   // AUTH ROUTES (BEFORE body parser)
   app.all("/api/auth/*", (req, res, next) => {
     console.log(`[AUTH] ${req.method} ${req.path}`);
-    toNodeHandler(auth)(req, res, next);
+    void toNodeHandler(auth)(req, res).catch(next);
   });
   
   app.use(express.json());
   app.use("/api/admin/events", eventRouter);
 
   // Error handling middleware for auth
-  app.use((err, req, res, next) => {
+  const handleAuthError: ErrorRequestHandler = (err, req, _res, next) => {
     if (req.path.startsWith("/api/auth")) {
       console.error("[AUTH ERROR]", err);
     }
     next(err);
-  });
+  };
+  app.use(handleAuthError);
 
   // EVENTS ENDPOINT
-  app.get("/api/events", async (req, res) => {
+  app.get("/api/events", async (_req, res) => {
     try {
       const { data, error } = await supabase
         .from("events")
@@ -71,7 +73,7 @@ dotenv.config({ path: path.resolve(__dirname, ".env.local") });
   });
 
   // Health check
-  app.get("/health", (req, res) => {
+  app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });
 
