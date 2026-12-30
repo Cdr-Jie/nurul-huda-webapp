@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 180" fill="#073f32">
+  <defs>
+    <g id="tower">
+      <path d="M-7 0v-81l-5-6v-4h5v-23l7-16 7 16v23h5v4l-5 6V0"/>
+      <path stroke="#ffd755" stroke-width="3" d="M-11-90h22M-7-114H7"/>
+      <path fill="#ffed9a" d="M-2-97v-8l2-3 2 3v8z"/>
+    </g>
+    <path id="star" fill="#ffdf69" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z"/>
+    <path id="window" fill="#fbd766" d="M-5 0v-15q0-5 5-8 5 3 5 8V0Z"/>
+  </defs>
+  <circle cx="238" cy="176" r="144" fill="#fff" opacity=".06"/>
+  <circle cx="238" cy="176" r="125" fill="none" stroke="#ffe591" opacity=".35"/>
+  <path fill="#ffdf69" d="M98 24a23 23 0 1 0 25 33A26 26 0 0 1 98 24"/>
+  <use href="#star" x="120" y="32"/><use href="#star" x="52" y="94"/>
+  <use href="#star" x="199" y="52"/><use href="#star" x="301" y="73"/>
+  <use href="#star" x="362" y="30"/>
+  <path fill="#399575" d="M0 180Q74 117 167 146T390 112V180"/>
+  <use href="#tower" transform="translate(107 180) scale(.7)"/>
+  <use href="#tower" x="153" y="180"/><use href="#tower" x="324" y="180"/>
+  <path d="M50 180q47-37 92-22v-13h41v-26h111v26h53v11q18-20 43-22v46Z"/>
+  <path fill="#ffda55" d="M182 119C161 83 221 77 238 52c17 25 77 31 56 67Z"/>
+  <path fill="#edb63d" d="M238 52q47 44 29 67h27c21-36-39-42-56-67Z"/>
+  <path stroke="#ffdf69" stroke-width="3" d="M238 56V39M180 126h116M136 145h46m112 0h53"/>
+  <circle cx="238" cy="39" r="4" fill="#ffdf69"/>
+  <use href="#window" x="165" y="180"/><use href="#window" x="201" y="171"/>
+  <use href="#window" x="275" y="171"/><use href="#window" x="311" y="180"/>
+  <use href="#window" transform="translate(238 180) scale(3 1.8)"/>
+</svg>

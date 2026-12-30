@@ -1,0 +1,129 @@
+.admin-theme {
+  --primary: #086344;
+  --primary-dark: #064532;
+  --gold: #ffda55;
+  --mint: #e2f4e9;
+  --canvas: #f4f8f4;
+  --text-h: #113e30;
+  color-scheme: light;
+  background: var(--canvas);
+  flex: 1;
+}
+
+/* Map shared Tailwind controls only inside the admin routes. */
+.admin-theme .bg-gray-50 { background-color: var(--canvas); }
+.admin-theme :is(.bg-blue-50, .hover\:bg-blue-50:hover) { background-color: var(--mint); }
+.admin-theme :is(.bg-blue-600, .bg-indigo-600, button.bg-emerald-600) { background-color: var(--primary); }
+.admin-theme :is(.hover\:bg-blue-700, .hover\:bg-indigo-700, .hover\:bg-emerald-700):hover {
+  background-color: var(--primary-dark);
+}
+.admin-theme :is(.text-blue-600, .text-blue-700, .text-indigo-600, .hover\:text-blue-600:hover) {
+  color: var(--primary);
+}
+.admin-theme :is(.border-blue-600, .focus\:border-blue-500:focus) { border-color: var(--primary); }
+.admin-theme :is(.focus\:ring-blue-500, .focus\:ring-blue-400):focus { --tw-ring-color: var(--primary); }
+.admin-theme :focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.admin-theme > nav a[aria-current="page"] {
+  color: var(--primary-dark);
+  border-color: #edb917;
+  font-weight: 700;
+}
+.admin-theme > nav a[aria-current="page"].bg-blue-50 { background: #fff2ba; }
+
+.admin-home {
+  max-width: 60rem;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) 4rem;
+  text-align: left;
+}
+.admin-banner {
+  background: url('./assets/admin-mosque.svg') right bottom / auto 100% no-repeat,
+    linear-gradient(110deg, #073f30, #087553);
+  border-radius: 1.25rem;
+  padding: 2.5rem 2rem;
+}
+.admin-banner h1 {
+  margin: .6rem 0 0;
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+  color: white;
+  letter-spacing: -.04em;
+}
+.admin-home h2 {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  color: var(--primary-dark);
+  font-size: 1.15rem;
+  margin: 1.8rem 0 1rem;
+  letter-spacing: -.02em;
+}
+.admin-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.admin-module, .admin-help {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid #d6e5dc;
+  border-radius: 1rem;
+  padding: 1.4rem 1.2rem;
+  background: white;
+  color: var(--primary-dark);
+  box-shadow: 0 3px 8px #133e2910;
+  transition: border-color .2s, box-shadow .2s;
+}
+.admin-module:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.module-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+  background: var(--mint);
+  border-radius: .9rem;
+  color: var(--primary);
+}
+.admin-module:nth-child(2), .admin-module:nth-child(3) {
+  --mint: #fff2bc;
+}
+.module-detail {
+  display: block;
+  font-size: .8rem;
+  line-height: 1.45;
+  margin-top: .2rem;
+  color: #52685e;
+}
+.module-arrow {
+  margin-left: auto;
+  flex: none;
+  color: var(--primary);
+}
+.admin-help {
+  margin-top: 1rem;
+  background: #fff8d9;
+  border-color: #efdc88;
+  font-weight: 600;
+  padding-block: 1rem;
+}
+:is(.admin-module, .admin-help):is(:hover, :focus-visible) {
+  border-color: var(--primary);
+  box-shadow: 0 5px 14px #133e291a;
+}
+.admin-module:is(:hover, :focus-visible) .module-icon {
+  background: var(--primary-dark);
+  color: var(--gold);
+}
+@media (max-width: 760px) {
+  .admin-modules { grid-template-columns: 1fr; gap: .75rem; }
+  .admin-banner { padding: 1.5rem 1rem; background-size: auto 65%, cover; }
+  .admin-module, .admin-help { padding: 1rem .8rem; gap: .7rem; }
+  .module-icon { width: 2.6rem; height: 2.6rem; }
+}
+@media (max-width: 520px) {
+  .admin-banner { padding-bottom: 4rem; background-size: auto 42%, cover; }
+}
