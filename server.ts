@@ -16,6 +16,7 @@ dotenv.config({ path: path.resolve(__dirname, ".env.local") });
   const cors = (await import("cors")).default;
   const { createClient } = await import("@supabase/supabase-js");
 
+  const { eventRouter } = await import("./src/lib/eventRouter.js");
   const app = express();
   const PORT = process.env.PORT || 3001;
 
@@ -39,6 +40,7 @@ dotenv.config({ path: path.resolve(__dirname, ".env.local") });
   });
   
   app.use(express.json());
+  app.use("/api/admin/events", eventRouter);
 
   // Error handling middleware for auth
   app.use((err, req, res, next) => {
@@ -53,7 +55,7 @@ dotenv.config({ path: path.resolve(__dirname, ".env.local") });
     try {
       const { data, error } = await supabase
         .from("events")
-        .select("*")
+        .select("id,title,date,description,organizer,image_url").eq("approval_status", "approved").eq("is_active", true)
         .order("date", { ascending: false });
 
       if (error) {

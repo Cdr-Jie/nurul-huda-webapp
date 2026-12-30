@@ -10,15 +10,17 @@ console.log("[AUTH] BETTER_AUTH_SECRET:", process.env.BETTER_AUTH_SECRET ? "✓ 
 console.log("[AUTH] BETTER_AUTH_URL:", process.env.BETTER_AUTH_URL || "using default");
 console.log("[AUTH] NODE_ENV:", process.env.NODE_ENV);
 
-export const auth = betterAuth({
-  database: new Pool({
+export const database = new Pool({
     connectionString: process.env.DATABASE_URL,
     // SSL is required for Supabase in production
     ssl: process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test" ? { rejectUnauthorized: false } : false,
     // Add connection timeout for serverless
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
-  }),
+  });
+
+export const auth = betterAuth({
+  database,
   
   // CRITICAL: Must be the full URL to the API folder
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3001/api/auth",

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiOrigin } from "../lib/apiOrigin";
 import EventCard from '../components/EventCard';
 import { Link } from 'react-router-dom';
 
@@ -59,8 +60,7 @@ const EventsSection: React.FC = () => {
 
       try {
         // Fetch from the backend API endpoint
-        const apiUrl = import.meta.env.VITE_API_URL || `${window.location.origin}`;
-        const response = await fetch(`${apiUrl}/api/events`);
+        const response = await fetch(`${apiOrigin}/api/events`);
         
         if (!response.ok) {
           setError('Acara sedang dimuat. Sila cuba lagi kemudian.');
