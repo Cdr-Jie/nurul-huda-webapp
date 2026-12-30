@@ -136,7 +136,7 @@ export default function UserRow({
     setSaving(true); setFormError(null);
     try {
       let image = avatar;
-      if (image?.startsWith('data:image/jpeg,') && image !== user.image) {
+      if (image?.startsWith('data:image/jpeg;base64,') && image !== user.image) {
         const bucket = supabase.storage.from('user-avatars');
         const path = `avatars/${user.id}/${crypto.randomUUID()}.jpg`;
         const blob = await (await fetch(image)).blob();
