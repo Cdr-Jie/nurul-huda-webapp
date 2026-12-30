@@ -1,4 +1,5 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useMatch } from 'react-router-dom';
+import './admin-theme.css';
 import Navbar from './components/Navbar';
 import HomePage from './pages/HomePage';
 import AdminPage from './pages/admin/AdminPage';
@@ -59,6 +60,11 @@ function ImpersonationIndicator() {
   );
 }
 
+function RouteTheme({ children }: React.PropsWithChildren) {
+  const admin = useMatch('/admin/*');
+  return admin ? <div className="admin-theme">{children}</div> : children;
+}
+
 // 2. Main App Component
 function App() {
   const { data: session, isPending } = useSession();
@@ -73,6 +79,7 @@ function App() {
 
   return (
     <Router>
+      <RouteTheme>
       <Navbar />
       
       {/* 3. Drop the indicator globally inside the Router so it can use 'navigate' */}
@@ -94,6 +101,7 @@ function App() {
         <Route path="/admin/bantuan" element={<HelpCenter />} />
         <Route path="*" element={<div className="p-4">Page Not Found</div>} />
       </Routes>
+      </RouteTheme>
     </Router>
   );
 }
