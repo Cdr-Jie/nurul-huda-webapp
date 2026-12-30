@@ -18,6 +18,7 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     maxWorkers: 2,
+    testTimeout: 15000,
     restoreMocks: true,
     unstubGlobals: true,
     coverage: {

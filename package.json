@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "test:types": "tsc -p tsconfig.tests.json",
     "test:coverage": "vitest run --coverage",
     "test:coverage:all": "vitest run --coverage --mode=all",
     "dev": "concurrently \"vite\" \"tsx watch server.ts\"",
