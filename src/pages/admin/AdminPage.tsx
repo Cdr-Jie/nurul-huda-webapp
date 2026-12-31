@@ -7,7 +7,8 @@ const AdminPage = () => {
   const { data: session, isPending } = authClient.useSession();
 
   // 2. Verify if the user has an admin-level role (which grants the view permission)
-  const isAdmin = session?.user?.role && ["admin", "financeadmin", "superadmin"].includes(session.user.role);
+  const role = session?.user?.role ?? '';
+  const isAdmin = ["admin", "financeadmin", "superadmin"].includes(role);
 
   // State 1: Verifying session
   if (isPending) {
@@ -43,9 +44,7 @@ const AdminPage = () => {
 
   // State 3: Authorized
   return (
-    <div className="min-h-screen bg-gray-50">
-        <AdminDashboard />
-    </div>
+    <AdminDashboard role={role} />
   );
 }
 

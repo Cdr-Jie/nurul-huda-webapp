@@ -1,0 +1,35 @@
+name: Regression tests
+on:
+  pull_request:
+    branches: [develop, master]
+  push:
+    branches: [develop, master, test/regression-coverage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npx --yes npm@11.9.0 ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:types
+      - name: Enforce CR-001 and CR-002 coverage
+        run: npm run test:coverage
+      - name: Measure the full application
+        run: npm run test:coverage:all
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-summaries
+          path: coverage/*/coverage-summary.json
+          retention-days: 14

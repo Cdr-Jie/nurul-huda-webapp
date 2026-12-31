@@ -186,25 +186,13 @@ const SettingsManagement = () => {
       try {
         const imageUrl = await handleImageUpload();
 
-        if (profileForm.name !== user.name || (imageUrl && imageUrl !== user.image)) {
-          const { error } = await authClient.updateUser({
-            name:  profileForm.name.trim(),
-            image: imageUrl ?? undefined,
-          });
-          if (error) { showToast('Gagal mengemaskini nama.', 'error'); setProfileSaving(false); return; }
-        }
-
-        const { error: supaErr } = await supabase
-          .from('user')
-          .update({
-            phone:    profileForm.phone.trim()    || null,
-            position: profileForm.position.trim() || null,
-            biro_id:  profileForm.biro_id         || null,
-            ...(imageUrl ? { image: imageUrl } : {}),
-          })
-          .eq('id', user.id);
-
-        if (supaErr) { showToast('Gagal mengemaskini maklumat.', 'error'); setProfileSaving(false); return; }
+        const { error } = await authClient.updateUser({
+          name: profileForm.name.trim(),
+          ...(imageUrl && imageUrl !== user.image ? { image: imageUrl } : {}),
+          phone: profileForm.phone.trim() || null,
+          position: profileForm.position.trim() || null,
+        });
+        if (error) throw new Error(error.message);
 
         showToast('Profil berjaya dikemaskini.', 'success');
       } catch (err) {

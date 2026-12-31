@@ -64,7 +64,8 @@ const EventsPage: React.FC = () => {
       setError(null);
       const { data, error } = await supabase
         .from('events')
-        .select('*')
+        .select('id,title,date,description,organizer,image_url,is_active')
+        .eq('approval_status', 'approved')
         .eq('is_active', true)
         .order('date', { ascending: true });
       if (error) setError('Gagal memuatkan acara. Sila cuba lagi.');
