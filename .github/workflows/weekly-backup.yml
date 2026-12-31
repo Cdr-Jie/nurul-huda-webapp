@@ -1,0 +1,90 @@
+name: Weekly database backup
+on:
+  schedule:
+    - cron: '17 18 * * 6' # Sunday 02:17 in Malaysia
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/backup.sh
+      - .github/workflows/weekly-backup.yml
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: disposable-test-only
+      BACKUP_PASSPHRASE: synthetic-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify a round trip with synthetic records
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create table "user" (id int primary key);
+          create table events (id int primary key, author int references "user"(id));
+          insert into "user" values (7);
+          insert into events values (42, 7);
+          SQL
+          bash scripts/backup.sh "$RUNNER_TEMP/test.gpg"
+          createdb restored
+          printf '%s\n' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback \
+            --passphrase-fd 0 --decrypt "$RUNNER_TEMP/test.gpg" |
+            pg_restore --exit-on-error --no-owner --no-acl -d restored
+          test "$(psql -d restored -Atc 'select count(*) from events e join "user" u on e.author=u.id where e.id=42 and u.id=7')" = 1
+          if PGDATABASE=missing_database bash scripts/backup.sh "$RUNNER_TEMP/failed.gpg"; then exit 1; fi
+          test ! -e "$RUNNER_TEMP/failed.gpg"
+
+  backup:
+    needs: restore-test
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && vars.ENABLE_WEEKLY_BACKUP == 'true'
+    runs-on: ubuntu-24.04
+    environment: database-backup
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create encrypted archive
+        env:
+          PGHOST: ${{ secrets.BACKUP_PGHOST }}
+          PGPORT: ${{ vars.BACKUP_PGPORT || '5432' }}
+          PGDATABASE: ${{ secrets.BACKUP_PGDATABASE }}
+          PGUSER: ${{ secrets.BACKUP_PGUSER }}
+          PGPASSWORD: ${{ secrets.BACKUP_PGPASSWORD }}
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: ${{ runner.temp }}/database-ca.crt
+          DATABASE_CA: ${{ secrets.BACKUP_DATABASE_CA }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          printf '%s\n' "$DATABASE_CA" > "$PGSSLROOTCERT"
+          export PATH="$(find /usr/lib/postgresql -name pg_dump -printf '%h\n' | sort -V | tail -1):$PATH"
+          bash scripts/backup.sh "$RUNNER_TEMP/app.gpg"
+      - name: Upload only encrypted data to private storage
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_REGION }}
+          BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          aws s3 cp "$RUNNER_TEMP/app.gpg" "s3://${BUCKET:?}/nurul-huda/$(date -u +%F)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.dump.gpg" --only-show-errors
+      - name: Report failure
+        if: failure()
+        run: echo "::error::Backup failed. Check the last verified archive and investigate before retrying."

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../supabaseClient';
+import { eventRequest } from '../lib/apiOrigin';
 import { authClient } from '../lib/auth-client';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -83,6 +83,7 @@ function getFirstDayOfMonth(year: number, month: number): number {
 
 const EventCalendar = () => {
   const [events, setEvents] = useState<Event[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
@@ -99,15 +100,14 @@ const EventCalendar = () => {
 
   const fetchEvents = async () => {
     setLoading(true);
+    setFailed(false);
 
-    const { data, error } = await supabase
-      .from('events')
-      .select('*')
-      .eq('is_active', true)
-      .order('date', { ascending: true });
-
-    if (error) console.error('Error fetching events:', error);
-    else setEvents(data ?? []);
+    try {
+      setEvents(await eventRequest<Event[]>(undefined, true));
+    } catch {
+      setFailed(true);
+      setEvents([]);
+    }
     setLoading(false);
   };
 
@@ -233,6 +233,7 @@ const EventCalendar = () => {
 
       {/* Calendar Container */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-200">
+        {failed && <div role="alert" className="text-red-700">Gagal memuatkan kalendar. <button onClick={fetchEvents} className="underline">Cuba lagi</button></div>}
         {loading ? (
           <div className="p-8 text-center text-gray-400">Memuatkan...</div>
         ) : (

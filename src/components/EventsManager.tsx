@@ -1,3 +1,4 @@
+import { eventRequest } from '../lib/apiOrigin';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
@@ -26,6 +27,9 @@ import * as XLSX from 'xlsx';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Event {
+  approval_status: 'pending' | 'approved' | 'rejected';
+  submitted_by: string | null;
+  revision: number;
   id: string;
   title: string;
   date: string;
@@ -43,7 +47,7 @@ interface Biro {
   name: string;
 }
 
-type EventFormData = Omit<Event, 'id' | 'created_at'>;
+type EventFormData = Omit<Event, 'id' | 'created_at' | 'approval_status' | 'submitted_by' | 'revision'>;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -223,28 +227,17 @@ const EventsManager = () => {
 
   // ── Fetch ───────────────────────────────────────────────────────────────────
 
+  const [requestError, setRequestError] = useState('');
   const fetchEvents = async () => {
     setLoading(true);
 
-    let query = supabase
-      .from('events')
-      .select('*')
-      .order('date', { ascending: false });
-
-    // Superadmin sees all events
-    // Everyone else sees only their biro's events + events with no biro
-    if (!isSuperAdmin) {
-      if (userBiroId) {
-        query = query.or(`biro_id.eq.${userBiroId},biro_id.is.null`);
-      } else {
-        // User has no biro assigned — only show events with no biro
-        query = query.is('biro_id', null);
-      }
+    setRequestError('');
+    try {
+      setEvents(await eventRequest<Event[]>());
+    } catch (error) {
+      setEvents([]);
+      setRequestError(error instanceof Error ? error.message : 'Gagal memuatkan acara.');
     }
-
-    const { data, error } = await query;
-    if (error) console.error('Error fetching events:', error);
-    else setEvents(data ?? []);
     setLoading(false);
   }; 
 
@@ -293,24 +286,14 @@ const EventsManager = () => {
 
   const closeModal = () => setModal({ open: false, editing: null });
 
-  // ── Add this helper function inside the component ──────────────────────────
-  const handleToggleActive = async (event: Event) => {
-    const newStatus = !event.is_active;
-    // Optimistic update
-    setEvents(prev => prev.map(e => e.id === event.id ? { ...e, is_active: newStatus } : e));
-    // Save to Supabase
-    const { error } = await supabase
-      .from('events')
-      .update({ is_active: newStatus })
-      .eq('id', event.id);
-    // Revert if failed
-    if (error) {
-      console.error('Toggle error:', error);
-      setEvents(prev => prev.map(e => e.id === event.id ? { ...e, is_active: !newStatus } : e));
+  const changeStatus = async (event: Event, decision?: 'approved' | 'rejected') => {
+    try {
+      await eventRequest({ action: decision ? 'review' : 'toggle', decision, id: event.id, revision: event.revision });
+      await fetchEvents();
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : 'Gagal mengemaskini status.');
     }
   };
-
-  // ── File upload ─────────────────────────────────────────────────────────────
 
   const uploadFile = async (file: File, bucket: string, folder: string): Promise<string | null> => {
     const ext = file.name.split('.').pop();
@@ -344,12 +327,15 @@ const EventsManager = () => {
 
     const payload = { ...form, image_url: imageUrl, host_letter_url: letterUrl };
 
-    if (modal.editing) {
-      const { error } = await supabase.from('events').update(payload).eq('id', modal.editing.id);
-      if (error) { setFormError('Gagal mengemaskini acara.'); setSaving(false); return; }
-    } else {
-      const { error } = await supabase.from('events').insert(payload);
-      if (error) { setFormError('Gagal menambah acara.'); setSaving(false); return; }
+    try {
+      await eventRequest({
+        action: modal.editing ? 'edit' : 'create',
+        id: modal.editing?.id, revision: modal.editing?.revision, fields: payload,
+      });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Gagal menyimpan acara.');
+      setSaving(false);
+      return;
     }
 
     setSaving(false); closeModal(); fetchEvents();
@@ -360,8 +346,14 @@ const EventsManager = () => {
   const handleDelete = async (id: string) => {
     const event = events.find(e => e.id === id);
 
-    const { error } = await supabase.from('events').delete().eq('id', id);
-    if (error) { console.error('Delete error:', error); return; }
+    if (!event) return;
+    try {
+      await eventRequest({ action: 'delete', id, revision: event.revision });
+    } catch (error) {
+      setDeleteModal({ show: false, id: null });
+      setRequestError(error instanceof Error ? error.message : 'Gagal memadam acara.');
+      return;
+    }
 
     // Delete image from storage if it exists
     if (event?.image_url) {
@@ -397,6 +389,7 @@ const EventsManager = () => {
       Tajuk: ev.title,
       Tarikh: ev.date,
       Penganjur: ev.organizer,
+      Kelulusan: ev.approval_status,
       Status: ev.is_active ? 'Aktif' : 'Tidak Aktif',
       Surat_Kebenaran: ev.host_letter_url ?? 'Tiada',
     }));
@@ -408,8 +401,13 @@ const EventsManager = () => {
 
   // ─── Render ─────────────────────────────────────────────────────────────────
 
+  if (!['admin', 'superadmin', 'financeadmin'].includes(userRole)) {
+    return <div role="alert" className="p-6">Akses tidak dibenarkan.</div>;
+  }
+
   return (
     <div className="p-4 max-w-6xl mx-auto pb-20 text-left">
+      {requestError && <div role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-800">{requestError}</div>}
       {/* Navigation Layer - This forces the button to the far left */}
       <div className="w-full flex justify-start mb-2">
         <button 
@@ -557,11 +555,24 @@ const EventsManager = () => {
                       )}
                       <div>
                         <div className="font-semibold text-gray-800 text-sm">{event.title}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                          <span className={event.approval_status === 'approved' ? 'text-emerald-800' : event.approval_status === 'rejected' ? 'text-red-700' : 'text-amber-800'}>
+                            {{ approved: 'Diluluskan', pending: 'Menunggu kelulusan', rejected: 'Ditolak' }[event.approval_status]}
+                          </span>
+                          {isSuperAdmin && event.approval_status === 'pending' && (
+                            event.submitted_by === session?.user.id
+                              ? <span>Perlu semakan superadmin lain</span>
+                              : <>
+                                  <button className="rounded bg-emerald-700 px-2 py-1 text-white" onClick={() => changeStatus(event, 'approved')}>Lulus</button>
+                                  <button className="rounded bg-red-50 px-2 py-1 text-red-800" onClick={() => changeStatus(event, 'rejected')}>Tolak</button>
+                                </>
+                          )}
+                        </div>
                         <div className="md:hidden text-xs text-gray-500 mt-0.5 space-y-0.5">
                           <div>{formatDate(event.date)} · {event.organizer}</div>
                           <div className="flex items-center gap-2">
                             <button
-                              onClick={() => handleToggleActive(event)}
+                              onClick={() => changeStatus(event)}
                               className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all duration-200 ${
                                 event.is_active 
                                   ? 'bg-green-100 text-green-700 hover:bg-green-200' 
@@ -596,13 +607,7 @@ const EventsManager = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <button
-                      onClick={() => {
-                        setEvents(prevEvents => 
-                          prevEvents.map(e => 
-                            e.id === event.id ? { ...e, is_active: !e.is_active } : e
-                          )
-                        );
-                      }}
+                      onClick={() => changeStatus(event)}
                       className={`px-3 py-1 rounded-full text-xs font-medium border border-solid transition-all duration-200 ${
                         event.is_active 
                           ? 'bg-green-100 text-green-700 border-green-300 hover:bg-green-200' 
@@ -718,6 +723,9 @@ const EventsManager = () => {
                 </button>
               </div>
 
+              <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                Selepas disimpan, acara ini memerlukan kelulusan semula sebelum dipaparkan kepada umum.
+              </div>
               {formError && (
                 <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{formError}</p>
               )}
